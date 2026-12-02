@@ -737,7 +737,7 @@ async def private_test(msg: Message):
 async def main():
     global telethon_client, user_handler_ref
     load_data()
-    bot = Bot(token=BOT_TOKEN)
+    bot = Bot(token=8716554597:AAHAQPRaJ7Z9kBJa8_gJRJRsC5xUPbNG8oo)
     dp = Dispatcher(storage=MemoryStorage())
     dp.include_router(R)
 
