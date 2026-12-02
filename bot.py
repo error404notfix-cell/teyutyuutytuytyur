@@ -67,13 +67,34 @@ log = logging.getLogger("CROMA2")
 # ══════════════════════════════════════════════════════════════
 # CONFIG — env-first, fallback to hardcoded
 # ══════════════════════════════════════════════════════════════
-BOT_TOKEN   = os.getenv("BOT_TOKEN",  "BOT_TOKEN_HERE")
+BOT_TOKEN   = os.getenv("BOT_TOKEN",  "8716554597:AAHAQPRaJ7Z9kBJa8_gJRJRsC5xUPbNG8oo")
 OWNER_ID    = int(os.getenv("OWNER_ID", "7736687290"))
 API_ID      = int(os.getenv("API_ID",   "30124423"))
-API_HASH    = os.getenv("API_HASH",   "API_HASH_HERE")
+# ⚠️  API_HASH — my.telegram.org se real 32-char hex hash lo aur yahan paste karo
+# Format: "abcdef1234567890abcdef1234567890"  (32 hex characters)
+API_HASH    = os.getenv("API_HASH",   "API_HASH_FROM_MY_TELEGRAM_ORG")
 DATA_FILE   = os.getenv("DATA_FILE",  "croma2_data.json")
 ENCRYPT_KEY = os.getenv("ENCRYPT_KEY", "")   # 32-url-safe-base64 bytes for Fernet
 LOG_FILE    = os.getenv("LOG_FILE",   "croma2.log")
+
+# ══════════════════════════════════════════════════════════════
+# STARTUP VALIDATION
+# ══════════════════════════════════════════════════════════════
+def _validate_config():
+    errors = []
+    import re as _re
+    # Bot token format: digits:alphanum (at least 35 chars total)
+    if not _re.match(r'^\d+:[A-Za-z0-9_-]{35,}$', BOT_TOKEN):
+        errors.append(f"BOT_TOKEN invalid format: {BOT_TOKEN[:20]}...")
+    # API_HASH must be 32 hex chars (from my.telegram.org)
+    if not _re.match(r'^[0-9a-f]{32}$', API_HASH, _re.IGNORECASE):
+        print(f"⚠️  WARNING: API_HASH looks wrong ({API_HASH[:10]}...)")
+        print("   Get real API_HASH from: https://my.telegram.org → API Development Tools")
+        print("   Telethon /login will NOT work without it. Bot polling will still work.")
+    if errors:
+        for e in errors:
+            print(f"❌ CONFIG ERROR: {e}")
+        raise SystemExit(1)
 
 # ══════════════════════════════════════════════════════════════
 # PATTERN ENGINE — 6 compiled patterns, priority-ordered
@@ -1281,6 +1302,19 @@ async def back_to_menu(cq: CallbackQuery, state: FSMContext):
 @R.message(Command("login"))
 async def login_start(msg: Message, state: FSMContext):
     if not is_owner(msg.from_user.id): return
+    import re as _re
+    if not _re.match(r'^[0-9a-f]{32}$', API_HASH, _re.IGNORECASE):
+        await msg.answer(
+            "⚠️ **API_HASH galat hai!**\n\n"
+            "Telethon login ke liye real API_HASH chahiye:\n\n"
+            "1. `https://my.telegram.org` → login\n"
+            "2. **API Development Tools** → App banao\n"
+            "3. `api_hash` copy karo (32-char hex)\n"
+            "4. Script mein `API_HASH = \"...\"` set karo\n\n"
+            "Bot polling normally kaam karega — sirf `/login` ke liye yeh zaroori hai.",
+            parse_mode="Markdown"
+        )
+        return
     await state.set_state(Setup.phone)
     await msg.answer("📱 Phone number bhejo (+91XXXXXXXXXX):")
 
@@ -1442,6 +1476,7 @@ async def pool_health_loop():
 async def main():
     global telethon_client, user_handler_ref, _scheduler
 
+    _validate_config()
     load_data()
     bot = Bot(token=BOT_TOKEN)
     dp  = Dispatcher(storage=MemoryStorage())
